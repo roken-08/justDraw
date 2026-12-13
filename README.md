@@ -2,7 +2,7 @@
 
 Draw directly on webpages in Helium, Chrome, and other Chromium browsers. Circle a detail, underline a sentence, or sketch an idea while you scroll.
 
-[Download ZIP](https://github.com/roken-08/justDraw/archive/refs/heads/main.zip) · [Privacy](PRIVACY.md)
+[Download ZIP](https://github.com/roken-08/justDraw/releases/latest/download/justDraw.zip) · [Release notes](https://github.com/roken-08/justDraw/releases/latest) · [Privacy](PRIVACY.md)
 
 ![A webpage with a time circled, a trail name underlined, and the justDraw colour palette open](preview.jpg)
 
@@ -10,7 +10,7 @@ Draw directly on webpages in Helium, Chrome, and other Chromium browsers. Circle
 
 1. Extract the ZIP and keep the folder somewhere permanent.
 2. Open `chrome://extensions` in Helium or Chrome, or `edge://extensions` in Edge.
-3. Turn on **Developer mode**, click **Load unpacked**, and select the **justDraw** folder inside `justDraw-main`. It contains `manifest.json`.
+3. Turn on **Developer mode**, click **Load unpacked**, and select the extracted `justDraw` folder containing `manifest.json`.
 
 ## Draw
 
