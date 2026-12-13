@@ -137,7 +137,7 @@
       button("mode", "Drawing anchor", "M", "page") +
       '</div><div class="group">' +
       button("undo", "Undo", "", "undo") + button("redo", "Redo", "", "redo") +
-      button("delete", "Delete selected drawing", "Delete", "delete", "hidden") +
+      button("delete", "Delete selection", "Delete", "delete", "hidden") +
       button("clear", "Clear drawings", "", "clear") +
       button("close", "Close justDraw", "", "close") +
       '</div><div id="palette" class="sub surface" role="group" aria-label="Ink colour" hidden>' +

@@ -115,7 +115,7 @@
     let frame = 0;
     let dirty = true;
     let gesture;
-    let selection;
+    let selection = [];
 
     function anchorInfo(anchor) {
       if (metrics.has(anchor)) return metrics.get(anchor);
@@ -235,10 +235,17 @@
       }
       clearCanvas(overlay);
       if (gesture?.type === "ink") draw(overlay, gesture.stroke, outline(gesture.stroke));
-      if (selection) {
-        const info = anchorInfo(selection.anchor);
-        if (!info) return;
-        const box = viewportBounds(selection, info, selection.width / 2 + 4);
+      if (gesture?.type === "marquee") {
+        const box = gesture.box;
+        overlay.fillStyle = "rgba(57,115,237,0.12)";
+        overlay.strokeStyle = "#3973ed";
+        overlay.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+        overlay.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+      }
+      for (const selected of selection) {
+        const info = anchorInfo(selected.anchor);
+        if (!info) continue;
+        const box = viewportBounds(selected, info, selected.width / 2 + 4);
         overlay.save();
         overlay.beginPath();
         overlay.rect(info.clip.left, info.clip.top, info.clip.right - info.clip.left, info.clip.bottom - info.clip.top);
@@ -277,26 +284,66 @@
       schedule(true);
     }
 
-    function hit(x, y) {
-      // A one-pixel sample uses the same curves and alpha masks as the visible stroke.
-      for (const stroke of Array.from(drawings).reverse()) {
-        const info = anchorInfo(stroke.anchor);
-        if (!info) continue;
-        const box = intersection(viewportBounds(stroke, info), info.clip);
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
-        scratch.setTransform(1, 0, 0, 1, 0, 0);
-        scratch.clearRect(0, 0, 1, 1);
-        scratch.save();
-        scratch.beginPath();
-        scratch.rect(0, 0, 1, 1);
-        scratch.clip();
-        scratch.translate(info.x + stroke.x - x + 0.5, info.y + stroke.y - y + 0.5);
-        ink(scratch, stroke, stroke.path);
-        eraseInk(scratch, stroke.masks);
-        scratch.restore();
-        if (scratch.getImageData(0, 0, 1, 1).data[3] > 12) return stroke;
+    // Sample only the overlap, in bounded tiles, to exclude erased gaps and empty corners.
+    function containsInk(stroke, area) {
+      const info = anchorInfo(stroke.anchor);
+      if (!info) return false;
+      const bounds = viewportBounds(stroke, info);
+      const box = intersection(intersection(bounds, info.clip), area);
+      if (box.left >= box.right || box.top >= box.bottom) return false;
+      if (!stroke.masks.length && box.left === bounds.left && box.top === bounds.top &&
+          box.right === bounds.right && box.bottom === bounds.bottom) return true;
+
+      const tile = 256;
+      const width = Math.ceil(box.right - box.left);
+      const height = Math.ceil(box.bottom - box.top);
+      if (buffer.width < Math.min(width, tile)) buffer.width = Math.min(width, tile);
+      if (buffer.height < Math.min(height, tile)) buffer.height = Math.min(height, tile);
+      for (let y = 0; y < height; y += tile) {
+        for (let x = 0; x < width; x += tile) {
+          const w = Math.min(tile, width - x);
+          const h = Math.min(tile, height - y);
+          scratch.save();
+          scratch.setTransform(1, 0, 0, 1, 0, 0);
+          scratch.clearRect(0, 0, w, h);
+          scratch.beginPath();
+          scratch.rect(0, 0, w, h);
+          scratch.clip();
+          scratch.translate(info.x + stroke.x - box.left - x, info.y + stroke.y - box.top - y);
+          ink(scratch, stroke, stroke.path);
+          eraseInk(scratch, stroke.masks);
+          scratch.restore();
+          const pixels = scratch.getImageData(0, 0, w, h).data;
+          for (let i = 3; i < pixels.length; i += 4) {
+            if (pixels[i] > 12) return true;
+          }
+        }
       }
-      return null;
+      return false;
+    }
+
+    function beginSelection(event) {
+      const { clientX: x, clientY: y } = event;
+      const sample = { left: x - 0.5, top: y - 0.5, right: x + 0.5, bottom: y + 0.5 };
+      const hit = Array.from(drawings).reverse().find(stroke => containsInk(stroke, sample));
+      if (!hit) {
+        const box = { left: x, top: y, right: x, bottom: y };
+        gesture = { type: "marquee", x, y, box, previous: selection };
+        selection = [];
+        return;
+      }
+      if (!selection.includes(hit)) selection = [hit];
+      const items = selection.map(stroke => ({
+        stroke, x: stroke.x, y: stroke.y, start: location(event, stroke.anchor),
+      }));
+      gesture = { type: "move", items };
+    }
+
+    function restorePositions(items) {
+      for (const { stroke, x, y } of items) {
+        stroke.x = x;
+        stroke.y = y;
+      }
     }
 
     function touchesStroke(stroke, a, b, radius) {
@@ -355,11 +402,7 @@
     function begin(event, tool, prefs) {
       metrics.clear();
       if (tool === "select") {
-        selection = hit(event.clientX, event.clientY);
-        if (selection) {
-          const start = location(event, selection.anchor);
-          gesture = { type: "move", stroke: selection, start, x: selection.x, y: selection.y };
-        }
+        beginSelection(event);
         schedule();
       } else if (tool === "eraser") {
         const last = { x: event.clientX, y: event.clientY };
@@ -392,15 +435,27 @@
         }
         return;
       }
-      const { stroke } = gesture;
+      const last = events.at(-1);
+      if (gesture.type === "marquee") {
+        const { x, y } = gesture;
+        gesture.box = {
+          left: Math.min(x, last.clientX), right: Math.max(x, last.clientX),
+          top: Math.min(y, last.clientY), bottom: Math.max(y, last.clientY),
+        };
+        schedule();
+        return;
+      }
       if (gesture.type === "move") {
-        const point = location(events.at(-1), stroke.anchor);
-        if (!point) return;
-        stroke.x = gesture.x + point.x - gesture.start.x;
-        stroke.y = gesture.y + point.y - gesture.start.y;
+        for (const { stroke, start, x, y } of gesture.items) {
+          const point = location(last, stroke.anchor);
+          if (!point || !start) continue;
+          stroke.x = x + point.x - start.x;
+          stroke.y = y + point.y - start.y;
+        }
         schedule(true);
         return;
       }
+      const { stroke } = gesture;
       for (const event of events) {
         const point = location(event, stroke.anchor);
         if (point && append(stroke, point)) schedule();
@@ -412,21 +467,26 @@
       const finished = gesture;
       gesture = null;
       const { stroke } = finished;
-      if (cancel) {
-        if (finished.type === "move") {
-          stroke.x = finished.x;
-          stroke.y = finished.y;
+      if (finished.type === "marquee") {
+        const { box } = finished;
+        if (cancel) selection = finished.previous;
+        else if (box.right > box.left && box.bottom > box.top) {
+          selection = Array.from(drawings).filter(item => containsInk(item, box));
         }
+        schedule();
+        changed();
+      } else if (cancel) {
+        if (finished.type === "move") restorePositions(finished.items);
         schedule(finished.type !== "ink");
       } else if (finished.type === "ink") {
         stroke.path = outline(stroke);
         delete stroke.curve;
         commit(() => drawings.delete(stroke), () => drawings.add(stroke));
       } else if (finished.type === "move") {
-        const { x, y } = stroke;
-        if (x !== finished.x || y !== finished.y) {
-          record(() => Object.assign(stroke, { x: finished.x, y: finished.y }),
-            () => Object.assign(stroke, { x, y }));
+        const before = finished.items;
+        if (before.some(item => item.stroke.x !== item.x || item.stroke.y !== item.y)) {
+          const after = before.map(({ stroke }) => ({ stroke, x: stroke.x, y: stroke.y }));
+          record(() => restorePositions(before), () => restorePositions(after));
         }
       } else if (finished.masks.size) {
         commit(() => {
@@ -443,28 +503,22 @@
       historyIndex += direction;
       if (direction < 0) history[index].undo();
       else history[index].redo();
-      selection = null;
+      selection = [];
       schedule(true);
       changed();
     }
 
     function deleteSelection() {
-      if (!selection) return;
-      const stroke = selection;
-      const after = [];
-      let found = false;
-      for (const drawing of drawings) {
-        if (found) after.push(drawing);
-        if (drawing === stroke) found = true;
-      }
-      selection = null;
+      if (!selection.length) return;
+      const removed = selection;
+      const order = Array.from(drawings);
+      selection = [];
       commit(() => {
-        drawings.add(stroke);
-        for (const drawing of after) {
-          drawings.delete(drawing);
-          drawings.add(drawing);
-        }
-      }, () => drawings.delete(stroke));
+        drawings.clear();
+        for (const drawing of order) drawings.add(drawing);
+      }, () => {
+        for (const drawing of removed) drawings.delete(drawing);
+      });
     }
 
     return {
@@ -485,23 +539,24 @@
       clear() {
         if (!drawings.size) return;
         const before = Array.from(drawings);
-        selection = null;
+        selection = [];
         commit(() => { for (const stroke of before) drawings.add(stroke); }, () => drawings.clear());
       },
       deselect() {
-        if (!selection) return;
-        selection = null;
+        if (!selection.length) return;
+        selection = [];
         schedule();
         changed();
       },
       status: () => ({ undo: historyIndex > 0, redo: historyIndex < history.length, clear: !!drawings.size,
-        selected: !!selection }),
+        selected: selection.length > 0 }),
       dispose() {
         cancelAnimationFrame(frame);
         drawings.clear();
         metrics.clear();
         history.length = 0;
-        gesture = selection = null;
+        gesture = null;
+        selection = [];
         paper.width = preview.width = buffer.width = 0;
         paper.height = preview.height = buffer.height = 0;
       },

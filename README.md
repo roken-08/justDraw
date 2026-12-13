@@ -18,6 +18,8 @@ Open a webpage and click **justDraw** in your browser’s extensions menu. Drag 
 
 Drawings scroll with the page by default. Press **M** to keep new drawings fixed on screen. Press **V** to interact with the page.
 
+Press **S** to select a drawing, or drag from blank space to draw a selection box. Every stroke the box touches joins the selection. Drag any selected stroke to move the group, press **Delete** to remove it, or press **Esc** to deselect.
+
 | Action | Shortcut |
 | --- | --- |
 | Pen, pencil, eraser | **P**, **N**, **E** |
