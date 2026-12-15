@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "justDraw",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Draw, erase, and move temporary annotations directly on a webpage.",
   "minimum_chrome_version": "105",
   "permissions": ["activeTab", "scripting", "storage"],

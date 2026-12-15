@@ -46,13 +46,14 @@
     ui?.update(tool, prefs, scene.status(), maxWidths);
   }
 
-  function updateRing() {
-    const visible = tool === "eraser" && !!hoverPoint;
+  function updateCursor() {
+    const visible = !!hoverPoint && (tool === "eraser" || tool === "pen" || tool === "pencil");
     if (visible) {
-      ui.ring.style.transform = "translate(" + hoverPoint.x + "px," + hoverPoint.y + "px) translate(-50%,-50%)";
+      ui.cursor.style.transform = "translate(" + hoverPoint.x + "px," + hoverPoint.y + "px)";
     }
-    if (visible === !ui.ring.hidden) return;
-    ui.ring.hidden = !visible;
+    if (visible === !ui.cursor.hidden) return;
+    ui.cursor.hidden = !visible;
+    host.toggleAttribute("data-tool-cursor", visible);
     if (visible) document.adoptedStyleSheets.push(hideCursor);
     else {
       const index = document.adoptedStyleSheets.indexOf(hideCursor);
@@ -64,12 +65,12 @@
     if (!event.isPrimary || event.pointerType === "touch") return;
     const overControls = event.target === host && event.pointerId !== pointer;
     hoverPoint = overControls ? null : { x: event.clientX, y: event.clientY };
-    if (tool === "eraser") updateRing();
+    updateCursor();
   }
 
-  function hideRing() {
+  function hideToolCursor() {
     hoverPoint = null;
-    if (ui) updateRing();
+    if (ui) updateCursor();
   }
 
   function preference(name, value, persist = true) {
@@ -92,7 +93,7 @@
     if (tool !== "select") scene.deselect();
     ui.expanded(false);
     refresh();
-    updateRing();
+    updateCursor();
   }
 
   function retirePointer() {
@@ -108,7 +109,7 @@
   }
 
   function close() {
-    hideRing();
+    hideToolCursor();
     lifecycle.abort();
     stopWatchingScale?.();
     resizeObserver?.disconnect();
@@ -217,9 +218,9 @@
     on(type, trackPointer, { capture: true, passive: true });
   }
   on("pointerout", (event) => {
-    if (!event.relatedTarget && pointer === undefined) hideRing();
+    if (!event.relatedTarget && pointer === undefined) hideToolCursor();
   }, { capture: true });
-  on("blur", hideRing);
+  on("blur", hideToolCursor);
   on("pointerdown", pointerDown, { capture: true });
   on("pointermove", pointerMove, { capture: true });
   on("pointerup", pointerUp, { capture: true });
