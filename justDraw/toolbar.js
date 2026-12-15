@@ -40,7 +40,8 @@
     /* Chromium uses the capture target's cursor during a drag, including the host reset above. */
     :host([data-tool-cursor]) { cursor: none !important; }
     .tool-cursor { position: absolute; top: 0; left: 0; pointer-events: none; }
-    .tool-cursor > svg { width: 22px; height: 22px; transform: translate(-2px,-20px);
+    .tool-cursor > .pen-tip { width: 20px; height: 20px; transform: translate(-2px,-18px); }
+    .tool-cursor > .pencil-tip { width: 22px; height: 22px; transform: translate(-2px,-20px);
       fill: #fff; stroke: #171a23; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
     .eraser-ring { position: absolute; top: 0; left: 0; transform: translate(-50%,-50%); border-radius: 50%;
       box-shadow: inset 0 0 0 1px #171a23, 0 0 0 1px #fff; }
@@ -131,9 +132,8 @@
     root.innerHTML =
       '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>' +
       '<div class="tool-cursor" aria-hidden="true" hidden>' +
-      '<svg class="pen-tip" viewBox="0 0 22 22"><path d="M2 20 5 9l8-3 3 3-3 8Z"/>' +
-      '<path d="m2 20 6-6"/><circle cx="9" cy="13" r="1.3" fill="#171a23"/>' +
-      '<path d="m10 6 5-5 6 6-5 5Z" fill="#343640" stroke="white"/></svg>' +
+      '<svg class="pen-tip" viewBox="0 0 20 20"><path d="M2 18 3.7 12.9 14.7 1.9 A2.4 2.4 0 0 1 18.1 5.3 L7.1 16.3Z" ' +
+      'fill="#191a1d" stroke="white" stroke-width="1.15" stroke-linejoin="round"/></svg>' +
       '<svg class="pencil-tip" viewBox="0 0 22 22"><path d="m2 20 1.5-6.5L16 1l5 5L8.5 18.5Z"/>' +
       '<path d="m3.5 13.5 5 5M13 4l5 5M6 16 15.5 6.5"/><path d="m2 20 .6-3 2.4 2.4Z" fill="#171a23"/></svg>' +
       '<div class="eraser-ring"></div></div>' +

@@ -225,7 +225,10 @@
   on("pointermove", pointerMove, { capture: true });
   on("pointerup", pointerUp, { capture: true });
   on("pointercancel", pointerCancel, { capture: true });
-  host.addEventListener("lostpointercapture", pointerCancel, { signal });
+  host.addEventListener("lostpointercapture", (event) => {
+    // Window listeners can finish the stroke if capture drops mid-drag.
+    if (!(event.buttons & 1)) pointerCancel(event);
+  }, { signal });
   on("click", (event) => {
     if (event.detail && suppressClick) take(event);
     suppressClick = false;
